@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GENZ WEARS | Aesthetic</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+
+<style>
+:root{
+--primary:#ff2e63;
+--bg:#0f0f0f;
+--card:#1a1a1a;
+--text:#fff;
+}
+body{margin:0;font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 40px;background:black;position:sticky;top:0;}
+h1{cursor:pointer;}
+button{background:var(--primary);border:none;padding:10px 20px;border-radius:30px;color:white;cursor:pointer;}
+.container{padding:40px;max-width:1200px;margin:auto;}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:30px;}
+.product-card{background:var(--card);padding:15px;border-radius:20px;text-align:center;}
+.product-card img{width:100%;height:300px;object-fit:cover;border-radius:15px;transition:.5s;}
+.product-card:hover img{transform:scale(1.1);}
+.cart{position:fixed;right:-400px;top:0;width:350px;height:100%;background:#151515;padding:20px;transition:.3s;overflow:auto;}
+.cart.active{right:0;}
+input,select{width:100%;padding:10px;margin-bottom:10px;background:#222;color:white;border:1px solid #333;}
+#admin-panel{display:none;background:#222;padding:20px;margin-bottom:30px;border-radius:15px;}
+.small-btn{padding:3px 8px;font-size:11px;background:red;border-radius:4px;}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1 onclick="secretAdmin()">GenZ Wears</h1>
+<button onclick="toggleCart()">Cart (<span id="cart-count">0</span>)</button>
+</header>
+
+<div class="container">
+
+<div id="admin-panel">
+<h2>Seller Panel</h2>
+<input type="text" id="pname" placeholder="Product Name">
+<input type="number" id="pprice" placeholder="Price">
+<select id="pcategory">
+<option value="jeans">Jeans</option>
+<option value="tshirt">T-Shirt</option>
+</select>
+<input type="file" id="pimage">
+<button onclick="addProduct()">Add Product</button>
+<div id="logout-area"></div>
+</div>
+
+<h2>Jeans Collection</h2>
+<div class="product-grid" id="jeans"></div>
+
+<h2>T-Shirt Collection</h2>
+<div class="product-grid" id="tshirts"></div>
+
+</div>
+
+<div class="cart" id="cart">
+<h2>Your Cart</h2>
+<div id="cart-items"></div>
+<h3>Total: ₹<span id="total">0</span></h3>
+
+<input type="text" id="name" placeholder="Your Name">
+<input type="text" id="phone" placeholder="Phone Number">
+<input type="text" id="address" placeholder="Address">
+
+<button onclick="payNow()">Buy & Pay</button>
+<button onclick="continueShopping()" style="background:#444;margin-top:10px;">Continue Shopping</button>
+</div>
+
+<script>
+
+emailjs.init("dVM5aMVBJ99y5WWMY");
+
+let isAdmin=false;
+let clickCount=0;
+
+function secretAdmin(){
+clickCount++;
+if(clickCount>=5){
+showAdmin();
+clickCount=0;
+}
+}
+
+function showAdmin(){
+let pass=prompt("Enter Admin Password");
+if(pass==="3432"){
+isAdmin=true;
+document.getElementById("admin-panel").style.display="block";
+document.getElementById("logout-area").innerHTML=
+'<button onclick="logoutAdmin()" style="background:red;margin-top:10px;">Logout</button>';
+display();
+}else{alert("Wrong Password");}
+}
+
+function logoutAdmin(){
+isAdmin=false;
+document.getElementById("admin-panel").style.display="none";
+document.getElementById("logout-area").innerHTML="";
+display();
+}
+
+let products=JSON.parse(localStorage.getItem("products"))||[
+{name:"Distressed 90s",price:6999,category:"jeans",image:"https://images.unsplash.com/photo-1542272617-08f08630329e"},
+{name:"Raw Selvedge",price:9499,category:"jeans",image:"https://images.unsplash.com/photo-1541099649105-f69ad21f3246"},
+{name:"Black Slim",price:7499,category:"jeans",image:"https://images.unsplash.com/photo-1582552938357-32b906df40cb"},
+{name:"Baggy Fit",price:8999,category:"jeans",image:"https://images.unsplash.com/photo-1624378439575-d8705ad7ae80"},
+{name:"Classic White Tee",price:3999,category:"tshirt",image:"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab"},
+{name:"Black Street Tee",price:4499,category:"tshirt",image:"https://images.unsplash.com/photo-1583743814966-8936f5b7be1a"},
+{name:"Graphic Drop Tee",price:4999,category:"tshirt",image:"https://images.unsplash.com/photo-1576566588028-4147f3842f27"},
+{name:"Sport Oversized Tee",price:5999,category:"tshirt",image:"https://images.unsplash.com/photo-1503341455253-b2e72333dbdb"}
+];
+
+let cart=[];
+
+function saveProducts(){
+localStorage.setItem("products",JSON.stringify(products));
+}
+
+function display(){
+let jeans=document.getElementById("jeans");
+let tshirts=document.getElementById("tshirts");
+jeans.innerHTML="";
+tshirts.innerHTML="";
+
+products.forEach((p,i)=>{
+
+let nameDisplay=isAdmin?`<span contenteditable="true" onblur="editName(${i},this.innerText)">${p.name}</span>`:p.name;
+let priceDisplay=isAdmin?`<span contenteditable="true" onblur="editPrice(${i},this.innerText)">${p.price}</span>`:p.price;
+let deleteBtn=isAdmin?`<button onclick="deleteProduct(${i})" style="background:red;margin-top:5px;">Delete</button>`:"";
+
+let card=`
+<div class="product-card">
+<img src="${p.image}">
+<h3>${nameDisplay}</h3>
+<p>₹ ${priceDisplay}</p>
+<button onclick="addToCart(${i})">Add to Cart</button>
+${deleteBtn}
+</div>`;
+
+if(p.category==="jeans")jeans.innerHTML+=card;
+else tshirts.innerHTML+=card;
+});
+}
+
+function addProduct(){
+let name=document.getElementById("pname").value;
+let price=document.getElementById("pprice").value;
+let category=document.getElementById("pcategory").value;
+let imageFile=document.getElementById("pimage").files[0];
+
+if(!name||!price||!imageFile){alert("Fill all fields");return;}
+
+let reader=new FileReader();
+reader.onload=function(e){
+products.push({name:name,price:Number(price),category:category,image:e.target.result});
+saveProducts();
+display();
+};
+reader.readAsDataURL(imageFile);
+}
+
+function editName(i,n){products[i].name=n;saveProducts();}
+function editPrice(i,p){products[i].price=Number(p);saveProducts();}
+function deleteProduct(i){products.splice(i,1);saveProducts();display();}
+
+function addToCart(i){
+cart.push(products[i]);
+updateCart();
+document.getElementById("cart").classList.add("active");
+}
+
+function updateCart(){
+let items=document.getElementById("cart-items");
+items.innerHTML="";
+let total=0;
+cart.forEach((p,index)=>{
+items.innerHTML+=`<p>${p.name} - ₹${p.price} 
+<button onclick="removeFromCart(${index})" class="small-btn">x</button></p>`;
+total+=p.price;
+});
+document.getElementById("total").innerText=total;
+document.getElementById("cart-count").innerText=cart.length;
+}
+
+function removeFromCart(i){
+cart.splice(i,1);
+updateCart();
+}
+
+function toggleCart(){
+document.getElementById("cart").classList.toggle("active");
+}
+
+function continueShopping(){
+document.getElementById("cart").classList.remove("active");
+}
+
+function payNow(){
+let name=document.getElementById("name").value;
+let phone=document.getElementById("phone").value;
+let address=document.getElementById("address").value;
+let total=document.getElementById("total").innerText;
+
+if(!name||!phone||!address){alert("Fill all details");return;}
+
+let upi=`upi://pay?pa=8929777507@fam&pn=GENZWEARS&am=${total}&cu=INR`;
+window.location.href=upi;
+
+emailjs.send("service_qbm4tzm","template_9yqwemp",{
+name:name,
+phone:phone,
+address:address,
+products:cart.map(p=>p.name).join(", "),
+total:total
+});
+
+cart=[];
+updateCart();
+}
+
+display();
+
+</script>
+
+</body>
+</html>
